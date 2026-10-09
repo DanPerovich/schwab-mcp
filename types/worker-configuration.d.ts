@@ -10,7 +10,6 @@ declare namespace Cloudflare {
 		COOKIE_ENCRYPTION_KEY: string
 		SCHWAB_REDIRECT_URI: string
 		HOSTED_DOMAIN: string
-		MCP_OBJECT: DurableObjectNamespace<import('../src/index').MyMCP>
 	}
 }
 interface Env extends Cloudflare.Env {}

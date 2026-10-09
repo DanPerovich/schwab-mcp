@@ -36,8 +36,8 @@ providing:
   and options chains
 - **Account Privacy**: Built-in account identifier scrubbing to protect
   sensitive information
-- **Enterprise-Ready**: Deployed on Cloudflare Workers with Durable Objects for
-  state management
+- **Enterprise-Ready**: Deployed on Cloudflare Workers with a stateless `/mcp`
+  Streamable HTTP transport
 
 ## Features
 
@@ -83,8 +83,7 @@ providing:
 
 1. **Schwab Developer Account**: Register at
    [Schwab Developer Portal](https://developer.schwab.com)
-2. **Cloudflare Account**: For deployment (Workers paid plan required for
-   Durable Objects)
+2. **Cloudflare Account**: For deployment
 3. **Node.js**: Version 22.x or higher
 4. **Wrangler CLI**: Installed via npm (included in dev dependencies)
 
@@ -163,7 +162,7 @@ Test your deployment using the MCP Inspector:
 npx @modelcontextprotocol/inspector@latest
 ```
 
-Enter `https://schwab-mcp.<your-subdomain>.workers.dev/sse` and connect. You'll
+Enter `https://schwab-mcp.<your-subdomain>.workers.dev/mcp` and connect. You'll
 be prompted to authenticate with Schwab.
 
 ## Usage
@@ -178,7 +177,7 @@ be prompted to authenticate with Schwab.
 3. Click on the "Add Custom Integration" button
 4. Enter the integration name "Schwab"
 5. Enter the MCP Server URL:
-   `https://schwab-mcp.<your-subdomain>.workers.dev/sse`
+   `https://schwab-mcp.<your-subdomain>.workers.dev/mcp`
 6. Click on the "Add" button
 7. Click "Connect" and the Schwab Authentication flow will start.
 
@@ -193,7 +192,7 @@ Add the following to your Claude Desktop configuration file:
 			"command": "npx",
 			"args": [
 				"mcp-remote",
-				"https://schwab-mcp.<your-subdomain>.workers.dev/sse"
+				"https://schwab-mcp.<your-subdomain>.workers.dev/mcp"
 			]
 		}
 	}
@@ -232,18 +231,19 @@ npm run dev
 # Server will be available at http://localhost:8788
 ```
 
-Connect to `http://localhost:8788/sse` using the MCP Inspector for testing.
+Connect to `http://localhost:8788/mcp` using the MCP Inspector for testing.
 
 ## Architecture
 
 ### Technology Stack
 
-- **Runtime**: Cloudflare Workers with Durable Objects
+- **Runtime**: Cloudflare Workers (stateless Streamable HTTP on `/mcp`)
 - **Authentication**: OAuth 2.0 with PKCE via
   `@cloudflare/workers-oauth-provider`
 - **API Client**: `@sudowealth/schwab-api` for type-safe Schwab API access
-- **MCP Framework**: `@modelcontextprotocol/sdk` with `workers-mcp` adapter
-- **State Management**: KV storage for tokens, Durable Objects for session state
+- **MCP Framework**: `@modelcontextprotocol/sdk` with `agents`
+  `createMcpHandler`
+- **State Management**: KV storage for Schwab OAuth tokens
 
 ### Security Features
 
@@ -327,12 +327,7 @@ MIT
    - Check that all secrets are set correctly with `npx wrangler secret list`
    - Enable debug logging to see detailed OAuth flow
 
-3. **"Durable Objects not available" error**
-
-   - Ensure you have a paid Cloudflare Workers plan
-   - Durable Objects are not available on the free tier
-
-4. **Token refresh issues**
+3. **Token refresh issues**
    - The server automatically refreshes tokens 5 minutes before expiration
    - Tokens are migrated from clientId to schwabUserId keys automatically
    - Check KV namespace for stored tokens:
@@ -340,6 +335,8 @@ MIT
 
 ## Recent Updates
 
+- **Stateless `/mcp` transport**: Streamable HTTP via `agents` — no Durable
+  Object sessions (legacy `/sse` removed to stop idle DO compute billing).
 - **Enhanced Token Management**: Centralized KV token store prevents token
   divergence
 - **Improved Security**: HMAC-SHA256 state validation and automatic secret

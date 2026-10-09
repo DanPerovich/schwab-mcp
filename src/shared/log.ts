@@ -186,5 +186,5 @@ export function buildLogger(level: PinoLogLevel = 'info'): AppLogger {
 }
 
 // Create singleton logger instance with default level
-// This will be reconfigured in MyMCP.init() with the actual level from config
+// Reconfigured in createSchwabRuntime() with the level from config
 export const logger = buildLogger('info')

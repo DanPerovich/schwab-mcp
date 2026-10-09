@@ -23,7 +23,7 @@ export const HTTP_HEADERS = {
  * Logger Context Names
  */
 export const LOGGER_CONTEXTS = {
-	MCP_DO: 'mcp-do',
+	MCP_STATELESS: 'mcp-stateless',
 	OAUTH_HANDLER: 'oauth-handler',
 	COOKIES: 'cookies',
 	AUTH_CLIENT: 'auth-client',
@@ -35,7 +35,8 @@ export const LOGGER_CONTEXTS = {
  * API Endpoints
  */
 export const API_ENDPOINTS = {
-	SSE: '/sse',
+	/** Streamable HTTP MCP endpoint (stateless Worker) */
+	MCP: '/mcp',
 	AUTHORIZE: '/authorize',
 	TOKEN: '/token',
 	CALLBACK: '/callback',
