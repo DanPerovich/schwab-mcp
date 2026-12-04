@@ -19,6 +19,7 @@ type AuthErrorKind =
 	| 'TokenExchange'
 	| 'ApiResponse'
 	| 'CookieSecretMissing'
+	| 'AccountNotAllowed'
 
 // Base class for all auth errors
 export abstract class AuthError extends Error {
@@ -187,6 +188,16 @@ export const AuthErrors = {
 				'CookieSecretMissing',
 				500,
 				'COOKIE_SECRET is not defined. A secret key is required for signing cookies.',
+				cause,
+			)
+		}
+	},
+	AccountNotAllowed: class AccountNotAllowed extends AuthError {
+		constructor(cause?: Error) {
+			super(
+				'AccountNotAllowed',
+				403,
+				'This Schwab account is not authorized to use this server',
 				cause,
 			)
 		}

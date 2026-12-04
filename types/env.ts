@@ -28,6 +28,12 @@ export interface Env {
 	SCHWAB_REDIRECT_URI: string
 
 	/**
+	 * Comma-separated SHA-256 hex digests of the Schwab account numbers allowed
+	 * to sign in. Logins are rejected when unset.
+	 */
+	ALLOWED_SCHWAB_ACCOUNTS?: string
+
+	/**
 	 * KV namespace for storing tokens (required)
 	 */
 	OAUTH_KV: KVNamespace
@@ -74,6 +80,11 @@ export interface ValidatedEnv {
 	 * OAuth redirect URI for callback after authentication
 	 */
 	readonly SCHWAB_REDIRECT_URI: string
+
+	/**
+	 * Comma-separated SHA-256 hex digests of allowed Schwab account numbers
+	 */
+	readonly ALLOWED_SCHWAB_ACCOUNTS?: string
 
 	/**
 	 * KV namespace for storing tokens (required)

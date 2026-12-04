@@ -3,8 +3,10 @@ import {
 	type TokenIdentifiers,
 	type KVNamespace,
 } from '@sudowealth/schwab-api'
-import { TOKEN_KEY_PREFIX, TTL_31_DAYS } from './constants'
+import { SHARED_TOKEN_ID, TOKEN_KEY_PREFIX, TTL_31_DAYS } from './constants'
 import { logger } from './log'
+
+export const SHARED_TOKEN_IDS: TokenIdentifiers = { customId: SHARED_TOKEN_ID }
 
 // Create a type that matches the existing interface
 export interface KvTokenStore<T = any> {

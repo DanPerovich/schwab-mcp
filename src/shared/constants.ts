@@ -68,4 +68,9 @@ export const CONTENT_TYPES = {
  * KV Token Store Constants
  */
 export const TOKEN_KEY_PREFIX = 'token:' as const
+/**
+ * Schwab keeps only one valid refresh token per app and account, so every MCP
+ * client must share a single token rather than storing one per login.
+ */
+export const SHARED_TOKEN_ID = 'shared' as const
 export const TTL_31_DAYS = 31 * 24 * 60 * 60

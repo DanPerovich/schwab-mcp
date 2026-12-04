@@ -114,6 +114,9 @@ npx wrangler secret put SCHWAB_CLIENT_ID      # Your Schwab App Key
 npx wrangler secret put SCHWAB_CLIENT_SECRET  # Your Schwab App Secret
 npx wrangler secret put SCHWAB_REDIRECT_URI   # https://your-worker-name.workers.dev/callback
 npx wrangler secret put COOKIE_ENCRYPTION_KEY # Generate with: openssl rand -hex 32
+npx wrangler secret put ALLOWED_SCHWAB_ACCOUNTS # Comma-separated SHA-256 hex of your account numbers
+# Logins are rejected until ALLOWED_SCHWAB_ACCOUNTS is set. A rejected login logs
+# the account hashes, so you can sign in once and copy them from `npx wrangler tail`.
 
 # Deploy
 npm run deploy
@@ -221,6 +224,7 @@ SCHWAB_CLIENT_ID=your_development_app_key
 SCHWAB_CLIENT_SECRET=your_development_app_secret
 SCHWAB_REDIRECT_URI=http://localhost:8788/callback
 COOKIE_ENCRYPTION_KEY=your_random_key_here
+ALLOWED_SCHWAB_ACCOUNTS=sha256_of_account_number
 LOG_LEVEL=DEBUG  # Optional: Enable debug logging
 ```
 

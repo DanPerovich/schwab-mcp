@@ -1,7 +1,6 @@
 import { type OAuthHelpers } from '@cloudflare/workers-oauth-provider'
 import {
 	createApiClient,
-	sanitizeKeyForLog,
 	sanitizeError,
 	SchwabAuthError,
 	SchwabApiError,
@@ -11,7 +10,7 @@ import { Hono } from 'hono'
 import { type Env } from '../../types/env'
 import { getConfig } from '../config'
 import { LOGGER_CONTEXTS, APP_SERVER_NAME } from '../shared/constants'
-import { makeKvTokenStore } from '../shared/kvTokenStore'
+import { makeKvTokenStore, SHARED_TOKEN_IDS } from '../shared/kvTokenStore'
 import { logger } from '../shared/log'
 import { initializeSchwabAuthClient, redirectToSchwab } from './client'
 import { clientIdAlreadyApproved, parseRedirectApproval } from './cookies'
@@ -213,16 +212,13 @@ app.get('/callback', async (c) => {
 		const redirectUri = config.SCHWAB_REDIRECT_URI
 		const kvToken = makeKvTokenStore(config.OAUTH_KV)
 
-		// Initial token identifiers (before we get schwabUserId)
-		const getInitialTokenIds = () => ({ clientId: clientIdFromState })
-
+		// Held in memory until the account is verified so a rejected login can
+		// never overwrite the shared token
+		let pendingToken: TokenData | null = null
 		const saveToken = async (tokenData: TokenData) => {
-			await kvToken.save(getInitialTokenIds(), tokenData)
+			pendingToken = tokenData
 		}
-
-		const loadToken = async (): Promise<TokenData | null> => {
-			return await kvToken.load(getInitialTokenIds())
-		}
+		const loadToken = async (): Promise<TokenData | null> => pendingToken
 
 		// Use the validated config for auth client to ensure consistency
 		const auth = initializeSchwabAuthClient(
@@ -300,34 +296,26 @@ app.get('/callback', async (c) => {
 			return c.json(jsonResponse, errorInfo.status as any)
 		}
 
-		// Migrate token from clientId-based key to schwabUserId-based key
-		try {
-			const currentTokenData = await kvToken.load({
-				clientId: clientIdFromState,
+		const accounts = await client.trader.accounts.getAccountNumbers()
+		const accountHashes = await Promise.all(
+			accounts.map((account) => sha256Hex(account.accountNumber)),
+		)
+		const allowedHashes = (config.ALLOWED_SCHWAB_ACCOUNTS ?? '')
+			.split(',')
+			.map((hash) => hash.trim().toLowerCase())
+			.filter(Boolean)
+		if (!accountHashes.some((hash) => allowedHashes.includes(hash))) {
+			const error = new AuthErrors.AccountNotAllowed()
+			const errorInfo = formatAuthError(error)
+			oauthLogger.warn(errorInfo.message, {
+				allowListConfigured: allowedHashes.length > 0,
+				accountHashes,
 			})
-			if (currentTokenData) {
-				// Save under schwabUserId key
-				await kvToken.save({ schwabUserId: userIdFromSchwab }, currentTokenData)
-				oauthLogger.info('Token migrated to schwabUserId key', {
-					fromKeyPrefix: sanitizeKeyForLog(
-						kvToken.kvKey({ clientId: clientIdFromState }),
-					),
-					toKeyPrefix: sanitizeKeyForLog(
-						kvToken.kvKey({ schwabUserId: userIdFromSchwab }),
-					),
-				})
-			}
-		} catch (migrationError) {
-			oauthLogger.warn(
-				'Token migration failed, continuing with authorization',
-				{
-					error:
-						migrationError instanceof Error
-							? migrationError.message
-							: String(migrationError),
-				},
-			)
+			return c.json(createJsonErrorResponse(error), errorInfo.status as any)
 		}
+
+		if (!pendingToken) throw new AuthErrors.TokenExchange()
+		await kvToken.save(SHARED_TOKEN_IDS, pendingToken)
 
 		// Complete the authorization flow using the decoded AuthRequest object
 		const { redirectTo } = await c.env.OAUTH_PROVIDER.completeAuthorization({
@@ -401,5 +389,15 @@ app.get('/callback', async (c) => {
 		return c.json(jsonResponse, errorInfo.status as any)
 	}
 })
+
+async function sha256Hex(value: string): Promise<string> {
+	const digest = await crypto.subtle.digest(
+		'SHA-256',
+		new TextEncoder().encode(value),
+	)
+	return [...new Uint8Array(digest)]
+		.map((byte) => byte.toString(16).padStart(2, '0'))
+		.join('')
+}
 
 export { app as SchwabHandler }
