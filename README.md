@@ -45,6 +45,8 @@ providing:
 
 - **Account Management**
   - `getAccounts`: Retrieve all account information with positions and balances
+  - `getAccount`: Retrieve a single account by its encrypted account number;
+    pass `fields: "positions"` to include holdings
   - `getAccountNumbers`: Get list of account identifiers
 - **Order Management**
   - `getOrder`: Get order by ID
@@ -146,6 +148,28 @@ personal configuration without exposing secrets.
 #### 2. Set Environment Variables
 
 The same secrets from Quick Setup need to be set (see above).
+
+#### 3. Restrict Sign-In to Your Accounts
+
+Anyone who can reach your worker URL can start the Schwab sign-in flow, so the
+server only completes a login when at least one of the signed-in user's Schwab
+accounts appears in `ALLOWED_SCHWAB_ACCOUNTS`. The value is a comma-separated
+list of SHA-256 hex digests of full account numbers, so the account numbers
+themselves are never stored in configuration.
+
+Compute a hash locally:
+
+```bash
+printf '%s' 12345678 | shasum -a 256   # replace with your full account number
+```
+
+Alternatively, sign in once with the secret unset; the rejected login logs the
+hashes, which you can copy from `npx wrangler tail`. Hashes are matched
+case-insensitively. Then set the secret:
+
+```bash
+npx wrangler secret put ALLOWED_SCHWAB_ACCOUNTS  # e.g. hash1,hash2
+```
 
 ### GitHub Actions Deployment
 
@@ -253,15 +277,25 @@ Connect to `http://localhost:8788/mcp` using the MCP Inspector for testing.
 
 1. **OAuth 2.0 with PKCE**: Secure authentication flow preventing authorization
    code interception
-2. **Enhanced Token Management**:
-   - Centralized KV token store with automatic migration
-   - Automatic token refresh (5 minutes before expiration)
+2. **Account Allowlist**: Sign-in is rejected unless one of the user's Schwab
+   accounts matches a hash in `ALLOWED_SCHWAB_ACCOUNTS`; a rejected login never
+   touches the stored token
+3. **Enhanced Token Management**:
+   - A single shared Schwab token in KV, used by every connected MCP client.
+     Schwab keeps only one valid refresh token per app and account, so
+     per-client tokens would invalidate each other
+   - Automatic access token refresh (5 minutes before expiration)
    - 31-day token persistence with TTL
-3. **Account Scrubbing**: Sensitive account identifiers are automatically
+4. **Session Expiry Handling**: Schwab refresh tokens expire 7 days after
+   sign-in. When Schwab rejects the refresh token, the server revokes the MCP
+   client's grant and returns `401`, so the client starts a fresh sign-in
+   instead of retrying a dead session. Transient failures (network errors,
+   `429`, `5xx`) do not trigger this
+5. **Account Scrubbing**: Sensitive account identifiers are automatically
    replaced with display names
-4. **State Security**: HMAC-SHA256 signatures for state parameter integrity
-5. **Cookie Encryption**: Client approval state encrypted with AES-256
-6. **Secret Redaction**: Automatic masking of sensitive data in logs
+6. **State Security**: HMAC-SHA256 signatures for state parameter integrity
+7. **Cookie Encryption**: Client approval state encrypted with AES-256
+8. **Secret Redaction**: Automatic masking of sensitive data in logs
 
 ## Development
 
@@ -331,14 +365,36 @@ MIT
    - Check that all secrets are set correctly with `npx wrangler secret list`
    - Enable debug logging to see detailed OAuth flow
 
-3. **Token refresh issues**
-   - The server automatically refreshes tokens 5 minutes before expiration
-   - Tokens are migrated from clientId to schwabUserId keys automatically
+3. **"This Schwab account is not authorized to use this server" (403)**
+
+   - `ALLOWED_SCHWAB_ACCOUNTS` is unset or none of your account hashes match
+   - Run `npx wrangler tail`, sign in again, and copy the logged `accountHashes`
+     into the secret
+
+4. **"Schwab session expired. Sign in again." (401)**
+
+   - Expected about every 7 days; Schwab refresh tokens cannot be renewed
+   - Reconnect the MCP client to sign in to Schwab again
+
+5. **Token refresh issues**
+   - The server automatically refreshes access tokens 5 minutes before
+     expiration
+   - All clients share one token stored under the `token:shared` key. Tokens
+     saved by older versions under per-client keys are not read, so sign in once
+     after upgrading
    - Check KV namespace for stored tokens:
      `npx wrangler kv key list --namespace-id=<your-id>`
 
 ## Recent Updates
 
+- **Account allowlist**: Sign-in is limited to accounts listed (as SHA-256
+  hashes) in `ALLOWED_SCHWAB_ACCOUNTS`.
+- **Shared Schwab token**: All MCP clients use one stored token, so signing in
+  from a second client no longer invalidates the first.
+- **Expired session recovery**: When the 7-day Schwab session ends, the MCP
+  grant is revoked so clients are prompted to sign in again.
+- **`getAccount` positions**: The `fields` option is now sent to Schwab, so
+  `fields: "positions"` returns holdings.
 - **Stateless `/mcp` transport**: Streamable HTTP via `agents` — no Durable
   Object sessions (legacy `/sse` removed to stop idle DO compute billing).
 - **Enhanced Token Management**: Centralized KV token store prevents token
