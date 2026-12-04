@@ -194,23 +194,37 @@ be prompted to authenticate with Schwab.
 
 ## Usage
 
-### Claude Desktop Configuration
+### Connecting Claude
 
-### 1. Use Claude Integrations
+#### Option 1: Custom Connector (Recommended)
 
-1. Go to the [Claude Desktop](https://www.anthropic.com/docs/claude-desktop)
-   settings
-2. Click on the "Integrations" tab
-3. Click on the "Add Custom Integration" button
-4. Enter the integration name "Schwab"
-5. Enter the MCP Server URL:
+Add the server to your Claude account as a custom connector. No local software
+is needed, and the connector is available in Claude Desktop, claude.ai, and the
+mobile apps.
+
+1. In Claude, go to **Customize > Connectors**
+2. Click **+ Add**, then **Add custom connector**
+3. Enter the MCP Server URL:
    `https://schwab-mcp.<your-subdomain>.workers.dev/mcp`
-6. Click on the "Add" button
-7. Click "Connect" and the Schwab Authentication flow will start.
+4. Name the connector "Schwab"
+5. Under **Sign-in method**, choose **OAuth**, then **Automatic registration
+   (DCR)**
+6. Click **Add**, then **Connect** to start the Schwab sign-in flow
 
-### 2. Add the MCP Server to your Claude Desktop configuration
+Custom connectors are available on all Claude plans (Free plans are limited to
+one). On Team and Enterprise plans, an owner must first add the connector under
+**Organization settings > Connectors**. Claude reaches the connector from
+Anthropic's servers rather than your computer, so the URL must be publicly
+reachable; a `localhost` development server will not work here.
 
-Add the following to your Claude Desktop configuration file:
+#### Option 2: Claude Desktop Configuration File
+
+`claude_desktop_config.json` only supports local servers that Claude Desktop
+launches itself, so a remote URL cannot be added there directly. Use
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote) to bridge to the
+server. This is useful for testing a local development server.
+
+Open the file from **Settings > Developer > Edit Config** and add:
 
 ```json
 {
@@ -218,6 +232,7 @@ Add the following to your Claude Desktop configuration file:
 		"schwab": {
 			"command": "npx",
 			"args": [
+				"-y",
 				"mcp-remote",
 				"https://schwab-mcp.<your-subdomain>.workers.dev/mcp"
 			]
@@ -228,6 +243,42 @@ Add the following to your Claude Desktop configuration file:
 
 Restart Claude Desktop. When you first use a Schwab tool, a browser window will
 open for authentication.
+
+#### Other MCP Clients
+
+Most other clients connect to remote servers directly from a URL, with no bridge
+needed, and handle the Schwab sign-in themselves.
+
+**Cursor** (`~/.cursor/mcp.json`, or `.cursor/mcp.json` in a project):
+
+```json
+{
+	"mcpServers": {
+		"schwab": {
+			"url": "https://schwab-mcp.<your-subdomain>.workers.dev/mcp"
+		}
+	}
+}
+```
+
+**Claude Code**:
+
+```bash
+claude mcp add --transport http schwab https://schwab-mcp.<your-subdomain>.workers.dev/mcp
+```
+
+**VS Code** (`.vscode/mcp.json`):
+
+```json
+{
+	"servers": {
+		"schwab": {
+			"type": "http",
+			"url": "https://schwab-mcp.<your-subdomain>.workers.dev/mcp"
+		}
+	}
+}
+```
 
 ### Example Commands
 
